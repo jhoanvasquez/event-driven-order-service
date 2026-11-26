@@ -1,0 +1,17 @@
+# Normalize line endings. Text files are LF in the repo; Git may check them out as CRLF
+# on Windows, but the committed blob stays LF so the Linux CI is unaffected.
+* text=auto eol=lf
+
+# Shell scripts MUST stay LF even when checked out on Windows, or they break on CI.
+mvnw text eol=lf
+*.sh text eol=lf
+
+# Windows-only scripts keep CRLF.
+mvnw.cmd text eol=crlf
+*.cmd text eol=crlf
+*.bat text eol=crlf
+
+# Binaries — never touch.
+*.jar binary
+*.png binary
+*.jpg binary

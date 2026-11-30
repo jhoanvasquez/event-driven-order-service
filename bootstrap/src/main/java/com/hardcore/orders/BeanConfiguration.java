@@ -11,13 +11,16 @@ import java.time.Clock;
 import java.util.UUID;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.scheduling.annotation.EnableScheduling;
 
 /**
  * Composition root: wires the framework-free application services to their ports. The repository
  * port is provided by the persistence adapter (a scanned component); everything else is assembled
- * here so the application and domain modules never see Spring.
+ * here so the application and domain modules never see Spring. Scheduling is enabled so the outbox
+ * relay runs.
  */
 @Configuration
+@EnableScheduling
 class BeanConfiguration {
 
     @Bean

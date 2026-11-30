@@ -12,16 +12,23 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.test.context.TestPropertySource;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 /**
- * End-to-end slice: the whole application wired together against a real Postgres. Places an order
- * over HTTP, fetches it back, and proves idempotency — the Week 3 deliverable.
+ * End-to-end slice over REST + persistence against a real Postgres (the Week 3 deliverable). The
+ * outbox relay and message listeners are turned off here so this test needs no broker; the event
+ * flow is covered end-to-end by {@link OrderEventFlowIT}.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Testcontainers
+@TestPropertySource(
+        properties = {
+            "order-service.outbox.poll-interval-ms=3600000",
+            "spring.rabbitmq.listener.simple.auto-startup=false"
+        })
 class OrderE2EIT {
 
     @Container

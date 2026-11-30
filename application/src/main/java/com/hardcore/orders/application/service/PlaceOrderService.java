@@ -1,8 +1,10 @@
 package com.hardcore.orders.application.service;
 
+import com.hardcore.orders.application.messaging.IntegrationEventMapper;
 import com.hardcore.orders.application.port.in.PlaceOrder;
 import com.hardcore.orders.application.port.in.PlaceOrderCommand;
 import com.hardcore.orders.application.port.out.IdGenerator;
+import com.hardcore.orders.application.port.out.IntegrationEvent;
 import com.hardcore.orders.application.port.out.OrderRepository;
 import com.hardcore.orders.domain.Money;
 import com.hardcore.orders.domain.Order;
@@ -47,7 +49,12 @@ public final class PlaceOrderService implements PlaceOrder {
         List<OrderLine> lines = command.lines().stream().map(PlaceOrderService::toDomainLine).toList();
 
         Order order = Order.place(id, lines, command.correlationId(), clock);
-        orders.save(order, command.idempotencyKey());
+
+        // Pull the domain events and map them to the public contract; persisted with the order so
+        // state change and events commit atomically (transactional outbox).
+        List<IntegrationEvent> events =
+                IntegrationEventMapper.toIntegrationEvents(order.pullDomainEvents());
+        orders.save(order, command.idempotencyKey(), events);
         return id;
     }
 

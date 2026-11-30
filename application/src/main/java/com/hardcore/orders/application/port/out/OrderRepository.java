@@ -2,6 +2,7 @@ package com.hardcore.orders.application.port.out;
 
 import com.hardcore.orders.domain.Order;
 import com.hardcore.orders.domain.OrderId;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -11,10 +12,12 @@ import java.util.Optional;
 public interface OrderRepository {
 
     /**
-     * Persist a newly placed order together with the idempotency key that produced it. The key is
-     * unique: a concurrent duplicate insert is rejected by the store.
+     * Persist a newly placed order, its idempotency key, and its integration events in a single
+     * transaction (the transactional outbox). State change and events commit atomically, so the
+     * events can never be lost or published without the state change. The key is unique: a
+     * concurrent duplicate insert is rejected by the store.
      */
-    void save(Order order, String idempotencyKey);
+    void save(Order order, String idempotencyKey, List<IntegrationEvent> events);
 
     Optional<Order> findById(OrderId id);
 

@@ -54,6 +54,26 @@ class PlaceOrderServiceTest {
     }
 
     @Test
+    void writes_an_order_placed_event_to_the_outbox() {
+        OrderId id = new OrderId(UUID.randomUUID());
+        var service = new PlaceOrderService(repository, idsReturning(id), CLOCK);
+
+        service.place(command("key-1"));
+
+        assertThat(repository.outbox())
+                .singleElement()
+                .satisfies(
+                        e -> {
+                            assertThat(e.eventType()).isEqualTo("orders.order-placed.v1");
+                            assertThat(e.aggregateId()).isEqualTo(id.toString());
+                            assertThat(e.payload())
+                                    .isInstanceOf(
+                                            com.hardcore.orders.application.messaging.IntegrationEventMapper
+                                                    .OrderPlacedPayload.class);
+                        });
+    }
+
+    @Test
     void is_idempotent_on_the_idempotency_key() {
         OrderId first = new OrderId(UUID.randomUUID());
         OrderId second = new OrderId(UUID.randomUUID());

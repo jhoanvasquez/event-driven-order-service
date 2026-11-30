@@ -1,0 +1,94 @@
+asyncapi: 3.0.0
+info:
+  title: Order Service — Event Catalog
+  version: 1.0.0
+  description: >
+    Integration events published by the order-service to the `orders.exchange` (RabbitMQ topic
+    exchange). Events are versioned in the routing key (e.g. `orders.order-placed.v1`). Every
+    message carries an envelope of metadata in its AMQP headers for routing, idempotency and tracing.
+
+defaultContentType: application/json
+
+servers:
+  local:
+    host: localhost:5672
+    protocol: amqp
+    description: Local RabbitMQ (docker compose).
+
+channels:
+  orderPlaced:
+    address: orders.order-placed.v1
+    description: An order was placed. Published from the transactional outbox.
+    messages:
+      OrderPlaced:
+        $ref: '#/components/messages/OrderPlaced'
+  paymentCaptured:
+    address: orders.payment-captured.v1
+    description: Payment was captured for an order. (Emitted from Week 5.)
+    messages:
+      PaymentCaptured:
+        $ref: '#/components/messages/PaymentCaptured'
+  paymentRejected:
+    address: orders.payment-rejected.v1
+    description: Payment was rejected for a business reason. (Emitted from Week 5.)
+    messages:
+      PaymentRejected:
+        $ref: '#/components/messages/PaymentRejected'
+
+operations:
+  publishOrderPlaced:
+    action: send
+    channel:
+      $ref: '#/channels/orderPlaced'
+
+components:
+  messageTraits:
+    envelope:
+      headers:
+        type: object
+        required: [eventId, eventType, aggregateId, correlationId, schemaVersion, occurredAt]
+        properties:
+          eventId: { type: string, format: uuid, description: Unique id; consumers dedupe on it. }
+          eventType: { type: string, example: orders.order-placed.v1 }
+          aggregateId: { type: string, format: uuid }
+          correlationId: { type: string, format: uuid }
+          causationId: { type: string, format: uuid }
+          schemaVersion: { type: integer, example: 1 }
+          occurredAt: { type: string, format: date-time }
+  messages:
+    OrderPlaced:
+      name: OrderPlaced
+      contentType: application/json
+      traits:
+        - $ref: '#/components/messageTraits/envelope'
+      payload:
+        type: object
+        required: [orderId, totalAmount, currency]
+        properties:
+          orderId: { type: string, format: uuid }
+          totalAmount: { type: string, description: Decimal string, e.g. "25.50". }
+          currency: { type: string, minLength: 3, maxLength: 3, example: USD }
+    PaymentCaptured:
+      name: PaymentCaptured
+      contentType: application/json
+      traits:
+        - $ref: '#/components/messageTraits/envelope'
+      payload:
+        type: object
+        required: [orderId, transactionId, amount, currency]
+        properties:
+          orderId: { type: string, format: uuid }
+          transactionId: { type: string }
+          amount: { type: string }
+          currency: { type: string }
+    PaymentRejected:
+      name: PaymentRejected
+      contentType: application/json
+      traits:
+        - $ref: '#/components/messageTraits/envelope'
+      payload:
+        type: object
+        required: [orderId, reason]
+        properties:
+          orderId: { type: string, format: uuid }
+          reason: { type: string }

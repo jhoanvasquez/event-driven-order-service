@@ -34,7 +34,7 @@ class GetOrderServiceTest {
                         List.of(OrderLine.of(Sku.of("SKU-1"), Quantity.of(1), Money.of("9.99", "USD"))),
                         CorrelationId.newId(),
                         CLOCK);
-        repository.save(order, "key-1");
+        repository.save(order, "key-1", java.util.List.of());
 
         assertThat(service.getById(id)).contains(order);
     }

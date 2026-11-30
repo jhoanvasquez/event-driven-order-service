@@ -1,0 +1,24 @@
+package com.hardcore.orders.application.messaging;
+
+/**
+ * The public messaging contract: exchange, routing keys (versioned event types), and the consumer
+ * queue. Lives in the application layer so both messaging adapters reference the same constants
+ * without depending on each other.
+ */
+public final class EventChannels {
+
+    private EventChannels() {}
+
+    /** Topic exchange all order integration events are published to. */
+    public static final String EXCHANGE = "orders.exchange";
+
+    /** Versioned routing key / event type for {@code OrderPlaced}. */
+    public static final String ORDER_PLACED_V1 = "orders.order-placed.v1";
+
+    public static final String PAYMENT_CAPTURED_V1 = "orders.payment-captured.v1";
+    public static final String PAYMENT_REJECTED_V1 = "orders.payment-rejected.v1";
+    public static final String ORDER_CANCELLED_V1 = "orders.order-cancelled.v1";
+
+    /** Queue the payment consumer binds to {@link #ORDER_PLACED_V1}. */
+    public static final String PAYMENT_REQUESTED_QUEUE = "payment.requested.q";
+}

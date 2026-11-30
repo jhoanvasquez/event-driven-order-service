@@ -37,6 +37,17 @@ class OrderRepositoryAdapter implements OrderRepository {
     }
 
     @Override
+    @Transactional
+    public void update(Order order, List<IntegrationEvent> events) {
+        OrderEntity entity =
+                orders.findById(order.id().value())
+                        .orElseThrow(
+                                () -> new IllegalStateException("order not found: " + order.id()));
+        entity.setStatus(order.status().name()); // only the lifecycle state changes in the payment flow
+        outbox.saveAll(events.stream().map(this::toOutboxEntity).toList());
+    }
+
+    @Override
     @Transactional(readOnly = true)
     public Optional<Order> findById(OrderId id) {
         return orders.findById(id.value()).map(mapper::toDomain);

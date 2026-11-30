@@ -21,4 +21,8 @@ public final class EventChannels {
 
     /** Queue the payment consumer binds to {@link #ORDER_PLACED_V1}. */
     public static final String PAYMENT_REQUESTED_QUEUE = "payment.requested.q";
+
+    /** Dead-letter exchange and parking-lot queue for messages that exhausted their retries. */
+    public static final String DLX = "payment.dlx";
+    public static final String PAYMENT_REQUESTED_DLQ = "payment.requested.dlq";
 }

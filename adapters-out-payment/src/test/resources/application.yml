@@ -1,0 +1,32 @@
+# Resilience config for the payment adapter tests. Tighter window so the breaker opens quickly.
+order-service:
+  payment-gateway:
+    base-url: http://localhost:0 # overridden per-test by @DynamicPropertySource (WireMock)
+    connect-timeout: 2s
+    read-timeout: 5s
+
+resilience4j:
+  retry:
+    instances:
+      paymentGateway:
+        max-attempts: 3
+        wait-duration: 20ms
+        enable-exponential-backoff: true
+        exponential-backoff-multiplier: 2
+        retry-exceptions:
+          - com.hardcore.orders.adapters.out.payment.gateway.TransientGatewayException
+        ignore-exceptions:
+          - io.github.resilience4j.circuitbreaker.CallNotPermittedException
+          - com.hardcore.orders.adapters.out.payment.gateway.PermanentGatewayException
+  circuitbreaker:
+    instances:
+      paymentGateway:
+        sliding-window-type: COUNT_BASED
+        sliding-window-size: 6
+        minimum-number-of-calls: 3
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 10s
+        permitted-number-of-calls-in-half-open-state: 2
+        register-health-indicator: false
+        ignore-exceptions:
+          - com.hardcore.orders.adapters.out.payment.gateway.PermanentGatewayException

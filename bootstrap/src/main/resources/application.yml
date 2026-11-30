@@ -22,6 +22,16 @@ spring:
     password: ${SPRING_RABBITMQ_PASSWORD:guest}
     publisher-confirm-type: correlated
     publisher-returns: true
+    listener:
+      simple:
+        # Retry a failing message a few times with backoff; the DLQ recoverer takes it after that.
+        default-requeue-rejected: false
+        retry:
+          enabled: true
+          max-attempts: 3
+          initial-interval: 200ms
+          multiplier: 2
+          max-interval: 2s
 
 management:
   endpoints:
@@ -36,3 +46,40 @@ management:
 
 server:
   shutdown: graceful
+
+order-service:
+  outbox:
+    poll-interval-ms: 1000
+  payment-gateway:
+    base-url: ${PAYMENT_GATEWAY_BASE_URL:http://localhost:9099}
+    connect-timeout: 2s
+    read-timeout: 2s
+
+resilience4j:
+  retry:
+    instances:
+      paymentGateway:
+        max-attempts: 3
+        wait-duration: 200ms
+        enable-exponential-backoff: true
+        exponential-backoff-multiplier: 2
+        enable-randomized-wait: true
+        randomized-wait-factor: 0.5
+        retry-exceptions:
+          - com.hardcore.orders.adapters.out.payment.gateway.TransientGatewayException
+        ignore-exceptions:
+          - io.github.resilience4j.circuitbreaker.CallNotPermittedException
+          - com.hardcore.orders.adapters.out.payment.gateway.PermanentGatewayException
+  circuitbreaker:
+    instances:
+      paymentGateway:
+        sliding-window-type: COUNT_BASED
+        sliding-window-size: 10
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 10s
+        permitted-number-of-calls-in-half-open-state: 2
+        automatic-transition-from-open-to-half-open-enabled: true
+        register-health-indicator: false
+        ignore-exceptions:
+          - com.hardcore.orders.adapters.out.payment.gateway.PermanentGatewayException

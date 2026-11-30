@@ -27,6 +27,12 @@ final class InMemoryOrderRepository implements OrderRepository {
         outbox.addAll(events);
     }
 
+    @Override
+    public void update(Order order, List<IntegrationEvent> events) {
+        byId.put(order.id(), order);
+        outbox.addAll(events);
+    }
+
     List<IntegrationEvent> outbox() {
         return List.copyOf(outbox);
     }

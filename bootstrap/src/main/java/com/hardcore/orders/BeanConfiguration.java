@@ -2,10 +2,13 @@ package com.hardcore.orders;
 
 import com.hardcore.orders.application.port.in.GetOrder;
 import com.hardcore.orders.application.port.in.PlaceOrder;
+import com.hardcore.orders.application.port.in.ProcessPayment;
 import com.hardcore.orders.application.port.out.IdGenerator;
 import com.hardcore.orders.application.port.out.OrderRepository;
+import com.hardcore.orders.application.port.out.PaymentGateway;
 import com.hardcore.orders.application.service.GetOrderService;
 import com.hardcore.orders.application.service.PlaceOrderService;
+import com.hardcore.orders.application.service.ProcessPaymentService;
 import com.hardcore.orders.domain.OrderId;
 import java.time.Clock;
 import java.util.UUID;
@@ -41,5 +44,10 @@ class BeanConfiguration {
     @Bean
     GetOrder getOrder(OrderRepository orders) {
         return new GetOrderService(orders);
+    }
+
+    @Bean
+    ProcessPayment processPayment(OrderRepository orders, PaymentGateway paymentGateway, Clock clock) {
+        return new ProcessPaymentService(orders, paymentGateway, clock);
     }
 }

@@ -19,6 +19,12 @@ public interface OrderRepository {
      */
     void save(Order order, String idempotencyKey, List<IntegrationEvent> events);
 
+    /**
+     * Persist a state change to an existing order and append its new integration events to the
+     * outbox, atomically. Used by the payment flow. Optimistic locking guards concurrent updates.
+     */
+    void update(Order order, List<IntegrationEvent> events);
+
     Optional<Order> findById(OrderId id);
 
     /** The id of the order previously created for this idempotency key, if any. */

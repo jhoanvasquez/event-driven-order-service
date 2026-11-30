@@ -68,6 +68,25 @@ public final class Order {
         return order;
     }
 
+    /**
+     * Rebuild an order from persisted state, for the persistence adapter only. Unlike
+     * {@link #place}, this does <strong>not</strong> raise any domain event and accepts an
+     * arbitrary (already-reached) {@link OrderStatus}. The total is recomputed from the lines so it
+     * stays a single source of truth. Never call this from business code.
+     */
+    public static Order reconstitute(
+            OrderId id, List<OrderLine> lines, OrderStatus status, CorrelationId correlationId) {
+        Objects.requireNonNull(id, "id must not be null");
+        Objects.requireNonNull(lines, "lines must not be null");
+        Objects.requireNonNull(status, "status must not be null");
+        Objects.requireNonNull(correlationId, "correlationId must not be null");
+        if (lines.isEmpty()) {
+            throw new IllegalArgumentException("a reconstituted order must have at least one line");
+        }
+        List<OrderLine> safeLines = List.copyOf(lines);
+        return new Order(id, safeLines, computeTotal(safeLines), correlationId, status);
+    }
+
     private static Money computeTotal(List<OrderLine> lines) {
         Money total = lines.get(0).lineTotal();
         for (int i = 1; i < lines.size(); i++) {

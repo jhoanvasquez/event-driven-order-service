@@ -10,9 +10,10 @@ RabbitMQ; the payment consumer calls an external gateway (timeout + retry + circ
 then emits `PaymentCaptured` or `PaymentRejected`. Anything unprocessable flows through retry
 tiers to a DLQ. A reference implementation with a simulated gateway — not a production system.
 
-**Current phase:** Weeks 1–6 done (domain, REST + persistence, event-driven outbox/inbox,
-payment resilience with retry tiers + DLQ, DLQ replay + metrics + runbook). Weeks 7–8 remain
-(hardening, docs/visibility). Build out follows the 8-week plan; one vertical slice at a time.
+**Current phase:** All 8 planned weeks delivered (domain, REST + persistence, event-driven
+outbox/inbox, payment resilience with retry tiers + DLQ, DLQ replay + metrics, hardening, docs +
+C4). Remaining is outside the codebase: run the load test and fill the README results table, and
+record the demo video (`docs/demo.md`).
 
 ## Non-negotiables
 

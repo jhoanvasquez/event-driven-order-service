@@ -28,12 +28,15 @@ jobs:
           cache: maven
 
       # Route Docker Hub pulls through Google's pull-through cache, which isn't subject to Docker
-      # Hub's anonymous rate limits that block shared CI runner IPs.
+      # Hub's anonymous rate limits that block shared CI runner IPs. Restarting the daemon resets
+      # the socket perms, so re-open it for the runner user (Testcontainers connects as that user).
       - name: Use Docker Hub mirror
         run: |
           echo '{"registry-mirrors": ["https://mirror.gcr.io"]}' | sudo tee /etc/docker/daemon.json
           sudo systemctl restart docker
-          sleep 5
+          sleep 10
+          sudo chmod 666 /var/run/docker.sock
+          docker info | grep -iA1 "Registry Mirrors" || true
 
       # Pre-pull the Testcontainers images (via the mirror) so they are local before the tests run.
       - name: Pre-pull test images
@@ -49,6 +52,8 @@ jobs:
       # (failsafe, Testcontainers). Uses the runner's preinstalled Maven + the setup-java cache,
       # so there is no wrapper distribution download (which Maven Central rate-limits on shared IPs).
       - name: Build and verify
+        env:
+          DOCKER_HOST: unix:///var/run/docker.sock
         run: mvn -B --no-transfer-progress verify
 
   security-scan:

@@ -27,6 +27,16 @@ jobs:
           java-version: "21"
           cache: maven
 
+      # Pre-pull the Testcontainers images with retries so a transient Docker Hub hiccup on the
+      # shared runner doesn't fail the integration tests; Testcontainers then uses the local copies.
+      - name: Pre-pull test images
+        run: |
+          for img in postgres:16-alpine rabbitmq:3.13-management-alpine wiremock/wiremock:3.9.1; do
+            for attempt in 1 2 3 4; do
+              docker pull "$img" && break || { echo "pull $img failed (attempt $attempt), retrying..."; sleep 20; }
+            done
+          done
+
       # `verify` runs: compile, unit tests (surefire), ArchUnit rules, and integration tests
       # (failsafe, Testcontainers). Uses the runner's preinstalled Maven + the setup-java cache,
       # so there is no wrapper distribution download (which Maven Central rate-limits on shared IPs).

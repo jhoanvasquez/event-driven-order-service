@@ -27,33 +27,30 @@ jobs:
           java-version: "21"
           cache: maven
 
-      # Route Docker Hub pulls through Google's pull-through cache, which isn't subject to Docker
-      # Hub's anonymous rate limits that block shared CI runner IPs. Restarting the daemon resets
-      # the socket perms, so re-open it for the runner user (Testcontainers connects as that user).
-      - name: Use Docker Hub mirror
+      # Pull the Testcontainers images from Google's pull-through cache (mirror.gcr.io) and re-tag
+      # them to the Docker Hub names, so Testcontainers finds them locally and never hits Docker
+      # Hub's anonymous rate limit that blocks shared runner IPs. No daemon restart — that would
+      # break the runner's Docker socket that Testcontainers connects through.
+      - name: Pre-pull test images via mirror
         run: |
-          echo '{"registry-mirrors": ["https://mirror.gcr.io"]}' | sudo tee /etc/docker/daemon.json
-          sudo systemctl restart docker
-          sleep 10
-          sudo chmod 666 /var/run/docker.sock
-          docker info | grep -iA1 "Registry Mirrors" || true
-
-      # Pre-pull the Testcontainers images (via the mirror) so they are local before the tests run.
-      - name: Pre-pull test images
-        run: |
-          for img in postgres:16-alpine rabbitmq:3.13-management-alpine wiremock/wiremock:3.9.1; do
-            for attempt in 1 2 3 4; do
-              docker pull "$img" && break
-              echo "pull $img failed (attempt $attempt)"; [ "$attempt" = 4 ] && exit 1 || sleep 20
+          pull() {
+            for attempt in 1 2 3; do
+              docker pull "mirror.gcr.io/$1" && { docker tag "mirror.gcr.io/$1" "$2"; return 0; }
+              echo "pull mirror.gcr.io/$1 failed (attempt $attempt)"; sleep 15
             done
-          done
+            return 1
+          }
+          pull library/postgres:16-alpine postgres:16-alpine
+          pull library/rabbitmq:3.13-management-alpine rabbitmq:3.13-management-alpine
+          pull wiremock/wiremock:3.9.1 wiremock/wiremock:3.9.1
 
       # `verify` runs: compile, unit tests (surefire), ArchUnit rules, and integration tests
       # (failsafe, Testcontainers). Uses the runner's preinstalled Maven + the setup-java cache,
       # so there is no wrapper distribution download (which Maven Central rate-limits on shared IPs).
+      # Ryuk is disabled so no extra image is pulled from Docker Hub.
       - name: Build and verify
         env:
-          DOCKER_HOST: unix:///var/run/docker.sock
+          TESTCONTAINERS_RYUK_DISABLED: "true"
         run: mvn -B --no-transfer-progress verify
 
   security-scan:

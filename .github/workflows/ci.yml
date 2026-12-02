@@ -16,7 +16,7 @@ concurrency:
 jobs:
   build:
     name: Build, test & verify architecture
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
 
@@ -55,7 +55,7 @@ jobs:
 
   security-scan:
     name: Dependency & image scan
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
 

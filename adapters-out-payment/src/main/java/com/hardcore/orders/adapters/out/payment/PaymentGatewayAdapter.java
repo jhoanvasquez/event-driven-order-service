@@ -6,6 +6,7 @@ import com.hardcore.orders.adapters.out.payment.gateway.PaymentGatewayClient;
 import com.hardcore.orders.adapters.out.payment.gateway.PermanentGatewayException;
 import com.hardcore.orders.adapters.out.payment.gateway.TransientGatewayException;
 import com.hardcore.orders.application.port.out.PaymentGateway;
+import com.hardcore.orders.application.service.PaymentGatewayUnavailableException;
 import com.hardcore.orders.domain.TransactionId;
 import com.hardcore.orders.domain.payment.PaymentResult;
 import com.hardcore.orders.domain.payment.PaymentResult.Approved;
@@ -42,7 +43,9 @@ class PaymentGatewayAdapter implements PaymentGateway {
                                     instruction.orderId(), instruction.amount(), instruction.currency()));
             return toDomain(response);
         } catch (CallNotPermittedException e) {
-            return new RetryableFailure("payment gateway circuit open");
+            // Circuit open: the dependency is down. Signal the messaging layer to retry without
+            // counting an attempt, rather than returning a per-request RetryableFailure.
+            throw new PaymentGatewayUnavailableException("payment gateway circuit open");
         } catch (TransientGatewayException e) {
             return new RetryableFailure(e.getMessage());
         } catch (PermanentGatewayException e) {

@@ -1,50 +1,57 @@
 package com.hardcore.orders.adapters.in.messaging;
 
 import com.hardcore.orders.application.messaging.EventChannels;
-import com.hardcore.orders.application.port.in.ProcessPayment;
-import com.hardcore.orders.application.port.out.InboxStore;
+import com.hardcore.orders.application.service.PaymentGatewayUnavailableException;
+import com.hardcore.orders.application.service.TransientProcessingException;
 import com.hardcore.orders.domain.OrderId;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.amqp.core.Message;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
 import org.springframework.messaging.handler.annotation.Header;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Transactional;
 
 /**
- * The payment consumer. Receives {@code OrderPlaced} events, dedupes via the inbox, and processes
- * payment. Inbox registration and payment processing share one transaction: on success both commit
- * and the message is acked; on a transient failure both roll back and the message is retried and,
- * once retries are exhausted, dead-lettered.
+ * The payment consumer. Processes an {@code OrderPlaced} event in a transaction and, if it fails,
+ * routes the message itself: transient failures go to the delay tiers (then the DLQ), a circuit-open
+ * dependency retries without burning an attempt, and permanent failures go straight to the DLQ. On
+ * return the container acknowledges the original — the failed copy now lives in a retry tier or DLQ.
  */
 @Component
 class OrderPlacedListener {
 
     private static final Logger log = LoggerFactory.getLogger(OrderPlacedListener.class);
 
-    private final InboxStore inbox;
-    private final ProcessPayment processPayment;
+    private final PaymentMessageHandler handler;
+    private final RetryRouter retryRouter;
 
-    OrderPlacedListener(InboxStore inbox, ProcessPayment processPayment) {
-        this.inbox = inbox;
-        this.processPayment = processPayment;
+    OrderPlacedListener(PaymentMessageHandler handler, RetryRouter retryRouter) {
+        this.handler = handler;
+        this.retryRouter = retryRouter;
     }
 
     @RabbitListener(queues = EventChannels.PAYMENT_REQUESTED_QUEUE)
-    @Transactional
     public void onOrderPlaced(
+            Message message,
             @Header("eventId") String eventId,
             @Header("eventType") String eventType,
-            @Header("aggregateId") String aggregateId) {
+            @Header("aggregateId") String aggregateId,
+            @Header(name = RetryRouter.ATTEMPT_HEADER, required = false) Integer attemptHeader) {
 
-        UUID id = UUID.fromString(eventId);
-        if (!inbox.registerIfNew(id, eventType)) {
-            log.debug("duplicate event {} ignored", eventId);
-            return;
+        int attempt = attemptHeader == null ? 0 : attemptHeader;
+        try {
+            handler.handle(
+                    UUID.fromString(eventId), eventType, new OrderId(UUID.fromString(aggregateId)));
+        } catch (PaymentGatewayUnavailableException e) {
+            log.warn("gateway unavailable; retrying event {} without burning attempt {}", eventId, attempt);
+            retryRouter.scheduleRetryWithoutBurning(message, attempt);
+        } catch (TransientProcessingException e) {
+            log.warn("transient failure for event {} at attempt {}: {}", eventId, attempt, e.getMessage());
+            retryRouter.scheduleRetry(message, attempt);
+        } catch (RuntimeException e) {
+            log.error("permanent failure for event {}; dead-lettering: {}", eventId, e.toString());
+            retryRouter.deadLetter(message, attempt, e.toString());
         }
-
-        processPayment.processPaymentFor(new OrderId(UUID.fromString(aggregateId)));
-        log.info("processed payment for order {} (event {})", aggregateId, eventId);
     }
 }

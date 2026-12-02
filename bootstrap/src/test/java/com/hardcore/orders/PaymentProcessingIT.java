@@ -11,8 +11,10 @@ import static org.awaitility.Awaitility.await;
 import com.github.tomakehurst.wiremock.WireMockServer;
 import com.hardcore.orders.application.messaging.EventChannels;
 import java.time.Duration;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
-import org.springframework.amqp.rabbit.core.RabbitAdmin;
+import org.springframework.amqp.core.Message;
+import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.client.TestRestTemplate;
@@ -29,8 +31,11 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 
 /**
  * End-to-end payment behaviour (Week 5 deliverable) against the gateway stub: an approved payment
- * drives the order to PAID; a gateway that keeps failing drives the message, after retries, to the
- * DLQ.
+ * drives the order to PAID; a gateway that keeps failing drives the message through the delay tiers
+ * and, once attempts are exhausted, to the DLQ with the attempt counter at its max.
+ *
+ * <p>Test overrides keep the circuit breaker closed (so transient failures burn attempts rather than
+ * being treated as a down dependency) and shrink the tier TTLs so the retry cycle is fast.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Testcontainers
@@ -51,12 +56,17 @@ class PaymentProcessingIT {
     }
 
     @DynamicPropertySource
-    static void gatewayUrl(DynamicPropertyRegistry registry) {
+    static void properties(DynamicPropertyRegistry registry) {
         registry.add("order-service.payment-gateway.base-url", WIREMOCK::baseUrl);
+        registry.add("order-service.payment-retry.delays-ms", () -> "400,400,400");
+        registry.add("resilience4j.retry.instances.paymentGateway.max-attempts", () -> "1");
+        registry.add(
+                "resilience4j.circuitbreaker.instances.paymentGateway.minimum-number-of-calls",
+                () -> "1000");
     }
 
     @Autowired private TestRestTemplate rest;
-    @Autowired private RabbitAdmin rabbitAdmin;
+    @Autowired private RabbitTemplate rabbitTemplate;
 
     private static final String BODY =
             """
@@ -74,28 +84,39 @@ class PaymentProcessingIT {
                 .getPath();
     }
 
-    private long dlqDepth() {
-        var info = rabbitAdmin.getQueueInfo(EventChannels.PAYMENT_REQUESTED_DLQ);
-        return info == null ? 0 : info.getMessageCount();
-    }
-
     @Test
-    void approved_payment_drives_the_order_to_paid_and_failures_land_in_the_dlq() {
-        // Happy path: the gateway approves → the order reaches PAID.
+    void approved_payment_reaches_paid() {
         WIREMOCK.stubFor(
                 post(urlEqualTo("/authorize"))
                         .willReturn(okJson("{\"status\":\"APPROVED\",\"transactionId\":\"tx-ok\"}")));
 
-        String paidOrder = placeOrder("pay-ok");
+        String order = placeOrder("pay-ok");
+
         await()
                 .atMost(Duration.ofSeconds(30))
-                .until(() -> rest.getForObject(paidOrder, String.class).contains("\"status\":\"PAID\""));
+                .until(() -> rest.getForObject(order, String.class).contains("\"status\":\"PAID\""));
+    }
 
-        // Poison path: the gateway keeps failing → after retries the message is dead-lettered.
-        WIREMOCK.resetAll();
+    @Test
+    void a_failing_gateway_sends_the_message_through_the_tiers_to_the_dlq() {
         WIREMOCK.stubFor(post(urlEqualTo("/authorize")).willReturn(aResponse().withStatus(503)));
 
         placeOrder("pay-poison");
-        await().atMost(Duration.ofSeconds(40)).until(() -> dlqDepth() >= 1);
+
+        AtomicReference<Message> dead = new AtomicReference<>();
+        await()
+                .atMost(Duration.ofSeconds(40))
+                .until(
+                        () -> {
+                            Message m = rabbitTemplate.receive(EventChannels.PAYMENT_REQUESTED_DLQ);
+                            if (m != null) {
+                                dead.set(m);
+                                return true;
+                            }
+                            return false;
+                        });
+
+        // It was retried through all three tiers before being dead-lettered, not sent straight to the DLQ.
+        assertThat((Integer) dead.get().getMessageProperties().getHeader("x-attempt")).isEqualTo(3);
     }
 }

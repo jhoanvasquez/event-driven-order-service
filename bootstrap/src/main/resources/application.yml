@@ -24,14 +24,11 @@ spring:
     publisher-returns: true
     listener:
       simple:
-        # Retry a failing message a few times with backoff; the DLQ recoverer takes it after that.
+        # The consumer routes failures to the delay tiers / DLQ itself, so in-memory retry is off.
+        # A rejected message dead-letters via the queue's DLX (safety net), it is never requeued.
         default-requeue-rejected: false
         retry:
-          enabled: true
-          max-attempts: 3
-          initial-interval: 200ms
-          multiplier: 2
-          max-interval: 2s
+          enabled: false
 
 management:
   endpoints:
@@ -54,6 +51,9 @@ order-service:
     base-url: ${PAYMENT_GATEWAY_BASE_URL:http://localhost:9099}
     connect-timeout: 2s
     read-timeout: 2s
+  payment-retry:
+    # One delay tier per value (ms); the count is the max retries before the DLQ.
+    delays-ms: 5000,30000,300000
 
 resilience4j:
   retry:

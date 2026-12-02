@@ -8,12 +8,14 @@ import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.options
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.github.tomakehurst.wiremock.WireMockServer;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
 import com.hardcore.orders.application.port.out.PaymentGateway;
 import com.hardcore.orders.application.port.out.PaymentGateway.PaymentInstruction;
+import com.hardcore.orders.application.service.PaymentGatewayUnavailableException;
 import com.hardcore.orders.domain.payment.PaymentResult;
 import com.hardcore.orders.domain.payment.PaymentResult.Approved;
 import com.hardcore.orders.domain.payment.PaymentResult.Declined;
-import com.hardcore.orders.domain.payment.PaymentResult.RetryableFailure;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 import java.math.BigDecimal;
 import org.junit.jupiter.api.BeforeEach;
@@ -112,17 +114,21 @@ class PaymentGatewayAdapterIT {
     void the_circuit_breaker_opens_and_stops_calling_the_gateway() {
         WIREMOCK.stubFor(post(urlEqualTo("/authorize")).willReturn(aResponse().withStatus(503)));
 
-        // Drive enough failing calls to open the breaker.
-        for (int i = 0; i < 5; i++) {
-            assertThat(gateway.authorize(INSTRUCTION)).isInstanceOf(RetryableFailure.class);
+        // Drive failing calls until the breaker opens and the dependency is reported unavailable.
+        PaymentGatewayUnavailableException opened = null;
+        for (int i = 0; i < 10 && opened == null; i++) {
+            try {
+                gateway.authorize(INSTRUCTION); // returns RetryableFailure while the breaker is closed
+            } catch (PaymentGatewayUnavailableException e) {
+                opened = e;
+            }
         }
+        assertThat(opened).as("breaker should open").isNotNull();
 
+        // Once open, calls short-circuit: no HTTP request reaches the gateway.
         int callsBefore = WIREMOCK.getAllServeEvents().size();
-        PaymentResult result = gateway.authorize(INSTRUCTION);
-        int callsAfter = WIREMOCK.getAllServeEvents().size();
-
-        assertThat(result).isInstanceOf(RetryableFailure.class);
-        assertThat(((RetryableFailure) result).cause()).contains("circuit open");
-        assertThat(callsAfter).isEqualTo(callsBefore); // short-circuited: no HTTP call made
+        assertThatThrownBy(() -> gateway.authorize(INSTRUCTION))
+                .isInstanceOf(PaymentGatewayUnavailableException.class);
+        assertThat(WIREMOCK.getAllServeEvents()).hasSize(callsBefore); // short-circuited
     }
 }

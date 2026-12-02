@@ -25,4 +25,12 @@ public final class EventChannels {
     /** Dead-letter exchange and parking-lot queue for messages that exhausted their retries. */
     public static final String DLX = "payment.dlx";
     public static final String PAYMENT_REQUESTED_DLQ = "payment.requested.dlq";
+
+    /** Fanout exchange the delay tiers dead-letter to on TTL expiry; routes back to the main queue. */
+    public static final String REQUEUE_EXCHANGE = "payment.requeue.ex";
+
+    /** Name of the delay-tier queue for a given tier index (0-based). Each tier has its own TTL. */
+    public static String retryTierQueue(int tierIndex) {
+        return "payment.retry." + tierIndex + ".q";
+    }
 }

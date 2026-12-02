@@ -1,5 +1,6 @@
-# Local dependencies for the order-service.
-# Week 1: Postgres + RabbitMQ only. The service container is added in a later milestone.
+# Full local stack: the service, its dependencies, and a stubbed payment gateway.
+# `docker compose up` starts everything; the stub approves payments so the happy path works.
+# For virtual threads: `SPRING_PROFILES_ACTIVE=vt docker compose up`.
 services:
   postgres:
     image: postgres:16-alpine
@@ -32,6 +33,37 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
+
+  payment-gateway:
+    image: wiremock/wiremock:3.9.1
+    container_name: orders-payment-gateway
+    command: ["--port", "8080", "--disable-banner"]
+    volumes:
+      - ./docker/wiremock:/home/wiremock
+    ports:
+      - "8089:8080"
+
+  order-service:
+    build: .
+    container_name: order-service
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/orders
+      SPRING_DATASOURCE_USERNAME: orders
+      SPRING_DATASOURCE_PASSWORD: orders
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_PORT: 5672
+      SPRING_RABBITMQ_USERNAME: guest
+      SPRING_RABBITMQ_PASSWORD: guest
+      PAYMENT_GATEWAY_BASE_URL: http://payment-gateway:8080
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-admin}
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-}
+    ports:
+      - "8080:8080"
 
 volumes:
   postgres-data:

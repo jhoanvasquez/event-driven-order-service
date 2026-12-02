@@ -31,3 +31,19 @@ jobs:
       # and integration tests (failsafe, Testcontainers) as they are added.
       - name: Build and verify
         run: ./mvnw -B --no-transfer-progress verify
+
+  security-scan:
+    name: Dependency & image scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Scan dependencies (and the Dockerfile) for known vulnerabilities and misconfigurations.
+      - name: Trivy filesystem scan
+        uses: aquasecurity/trivy-action@0.24.0
+        with:
+          scan-type: fs
+          scanners: vuln,misconfig
+          severity: HIGH,CRITICAL
+          exit-code: "1"
+          ignore-unfixed: true

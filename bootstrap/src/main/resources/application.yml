@@ -2,6 +2,10 @@ spring:
   application:
     name: order-service
 
+  # Give in-flight messages and requests time to finish on shutdown.
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+
   datasource:
     url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/orders}
     username: ${SPRING_DATASOURCE_USERNAME:orders}
@@ -40,11 +44,24 @@ management:
       probes:
         enabled: true
       show-details: when-authorized
+      group:
+        # Readiness fails (service removed from load balancing) if the DB or broker are unavailable.
+        readiness:
+          include: readinessState,db,rabbit
+        liveness:
+          include: livenessState
 
 server:
   shutdown: graceful
+  # Reject oversized requests early.
+  tomcat:
+    max-http-form-post-size: 256KB
+    max-swallow-size: 256KB
 
 order-service:
+  security:
+    admin-username: ${ADMIN_USERNAME:admin}
+    admin-password: ${ADMIN_PASSWORD:admin} # override in real environments; never commit a real one
   outbox:
     poll-interval-ms: 1000
   payment-gateway:
@@ -83,3 +100,15 @@ resilience4j:
         register-health-indicator: false
         ignore-exceptions:
           - com.hardcore.orders.adapters.out.payment.gateway.PermanentGatewayException
+
+---
+# Profile `vt`: run the web server and blocking I/O on virtual threads (Java 21).
+# Enable it, load test, and compare against the default (platform threads) — do not assume a win.
+# See docs/adr/0005-virtual-threads.md.
+spring:
+  config:
+    activate:
+      on-profile: vt
+  threads:
+    virtual:
+      enabled: true

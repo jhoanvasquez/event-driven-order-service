@@ -85,6 +85,15 @@ class DlqReplayIT {
     }
 
     @Test
+    void admin_endpoints_require_authentication() {
+        assertThat(
+                        rest.postForEntity("/admin/dlq/replay", null, String.class)
+                                .getStatusCode()
+                                .value())
+                .isEqualTo(401);
+    }
+
+    @Test
     void a_parked_message_is_replayed_and_the_order_completes() {
         // 1. Gateway is down: the order's message ends up in the DLQ.
         WIREMOCK.stubFor(post(urlEqualTo("/authorize")).willReturn(aResponse().withStatus(503)));
@@ -98,7 +107,8 @@ class DlqReplayIT {
                         .willReturn(okJson("{\"status\":\"APPROVED\",\"transactionId\":\"tx-replay\"}")));
 
         ReplayResponse replay =
-                rest.postForObject("/admin/dlq/replay", null, ReplayResponse.class);
+                rest.withBasicAuth("admin", "admin")
+                        .postForObject("/admin/dlq/replay", null, ReplayResponse.class);
         assertThat(replay.replayed()).isEqualTo(1);
 
         // 3. The replayed order now reaches PAID.
@@ -111,9 +121,10 @@ class DlqReplayIT {
                 jdbc.queryForObject("select count(*) from dlq_replay_audit", Integer.class);
         assertThat(audits).isEqualTo(1);
 
-        assertThat(rest.getForObject("/actuator/metrics/orders.outbox.pending", String.class))
+        TestRestTemplate admin = rest.withBasicAuth("admin", "admin");
+        assertThat(admin.getForObject("/actuator/metrics/orders.outbox.pending", String.class))
                 .contains("orders.outbox.pending");
-        assertThat(rest.getForObject("/actuator/metrics/orders.dlq.depth", String.class))
+        assertThat(admin.getForObject("/actuator/metrics/orders.dlq.depth", String.class))
                 .contains("orders.dlq.depth");
     }
 }

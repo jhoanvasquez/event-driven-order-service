@@ -3,15 +3,23 @@ package com.hardcore.orders;
 import com.hardcore.orders.application.port.in.GetOrder;
 import com.hardcore.orders.application.port.in.PlaceOrder;
 import com.hardcore.orders.application.port.in.ProcessPayment;
+import com.hardcore.orders.application.port.in.ReplayDeadLetters;
+import com.hardcore.orders.application.port.out.DeadLetterChannel;
 import com.hardcore.orders.application.port.out.IdGenerator;
 import com.hardcore.orders.application.port.out.OrderRepository;
 import com.hardcore.orders.application.port.out.PaymentGateway;
+import com.hardcore.orders.application.port.out.ReplayAudit;
 import com.hardcore.orders.application.service.GetOrderService;
 import com.hardcore.orders.application.service.PlaceOrderService;
 import com.hardcore.orders.application.service.ProcessPaymentService;
+import com.hardcore.orders.application.service.ReplayDeadLettersService;
 import com.hardcore.orders.domain.OrderId;
 import java.time.Clock;
 import java.util.UUID;
+import org.springframework.amqp.core.AmqpAdmin;
+import org.springframework.amqp.rabbit.connection.ConnectionFactory;
+import org.springframework.amqp.rabbit.core.RabbitAdmin;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.scheduling.annotation.EnableScheduling;
@@ -29,6 +37,16 @@ class BeanConfiguration {
     @Bean
     Clock clock() {
         return Clock.systemUTC();
+    }
+
+    /**
+     * The DLQ channel needs a {@link RabbitAdmin} to read queue depth. Declared explicitly so it is
+     * always present; skipped if Spring Boot already contributes an admin.
+     */
+    @Bean
+    @ConditionalOnMissingBean(AmqpAdmin.class)
+    RabbitAdmin rabbitAdmin(ConnectionFactory connectionFactory) {
+        return new RabbitAdmin(connectionFactory);
     }
 
     @Bean
@@ -49,5 +67,11 @@ class BeanConfiguration {
     @Bean
     ProcessPayment processPayment(OrderRepository orders, PaymentGateway paymentGateway, Clock clock) {
         return new ProcessPaymentService(orders, paymentGateway, clock);
+    }
+
+    @Bean
+    ReplayDeadLetters replayDeadLetters(
+            DeadLetterChannel deadLetters, ReplayAudit audit, Clock clock) {
+        return new ReplayDeadLettersService(deadLetters, audit, clock);
     }
 }

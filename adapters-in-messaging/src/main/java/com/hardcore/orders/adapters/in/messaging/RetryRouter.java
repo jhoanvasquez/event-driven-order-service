@@ -20,7 +20,7 @@ import org.springframework.stereotype.Component;
 @Component
 class RetryRouter {
 
-    static final String ATTEMPT_HEADER = "x-attempt";
+    static final String ATTEMPT_HEADER = EventChannels.ATTEMPT_HEADER;
 
     private final RabbitTemplate rabbitTemplate;
     private final RetryTiers tiers;

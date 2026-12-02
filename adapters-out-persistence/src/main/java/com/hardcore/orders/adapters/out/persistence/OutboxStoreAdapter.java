@@ -32,6 +32,12 @@ class OutboxStoreAdapter implements OutboxStore {
         outbox.findById(eventId).ifPresent(e -> e.markSent(Instant.now()));
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public long countPending() {
+        return outbox.countByStatus("PENDING");
+    }
+
     private static StoredEvent toStoredEvent(OutboxEventEntity e) {
         return new StoredEvent(
                 e.getEventId(),

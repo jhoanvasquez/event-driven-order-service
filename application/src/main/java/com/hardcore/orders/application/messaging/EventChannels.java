@@ -29,6 +29,9 @@ public final class EventChannels {
     /** Fanout exchange the delay tiers dead-letter to on TTL expiry; routes back to the main queue. */
     public static final String REQUEUE_EXCHANGE = "payment.requeue.ex";
 
+    /** Header carrying the consumer's own retry attempt counter. */
+    public static final String ATTEMPT_HEADER = "x-attempt";
+
     /** Name of the delay-tier queue for a given tier index (0-based). Each tier has its own TTL. */
     public static String retryTierQueue(int tierIndex) {
         return "payment.retry." + tierIndex + ".q";

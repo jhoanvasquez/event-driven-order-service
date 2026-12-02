@@ -9,4 +9,6 @@ import org.springframework.data.jpa.repository.JpaRepository;
 interface OutboxJpaRepository extends JpaRepository<OutboxEventEntity, UUID> {
 
     List<OutboxEventEntity> findByStatusOrderByOccurredAtAsc(String status, Limit limit);
+
+    long countByStatus(String status);
 }

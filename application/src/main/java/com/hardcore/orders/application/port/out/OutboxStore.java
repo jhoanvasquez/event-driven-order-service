@@ -17,6 +17,9 @@ public interface OutboxStore {
     /** Mark an event as published after the broker confirmed it. Safe to call more than once. */
     void markPublished(UUID eventId);
 
+    /** Number of events still waiting to be published (outbox backlog). */
+    long countPending();
+
     /**
      * A persisted integration event ready to publish. The payload is already serialised JSON, so the
      * relay ships it verbatim without re-deriving the contract.

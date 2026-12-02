@@ -27,10 +27,11 @@ jobs:
           java-version: "21"
           cache: maven
 
-      # `verify` runs: compile, unit tests (surefire), ArchUnit rules,
-      # and integration tests (failsafe, Testcontainers) as they are added.
+      # `verify` runs: compile, unit tests (surefire), ArchUnit rules, and integration tests
+      # (failsafe, Testcontainers). Uses the runner's preinstalled Maven + the setup-java cache,
+      # so there is no wrapper distribution download (which Maven Central rate-limits on shared IPs).
       - name: Build and verify
-        run: ./mvnw -B --no-transfer-progress verify
+        run: mvn -B --no-transfer-progress verify
 
   security-scan:
     name: Dependency & image scan
@@ -43,5 +44,6 @@ jobs:
       - name: Install Trivy
         run: curl -sfL https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh | sudo sh -s -- -b /usr/local/bin
 
+      # --offline-scan avoids resolving POMs from Maven Central (rate-limited on shared CI IPs).
       - name: Trivy filesystem scan
-        run: trivy fs --scanners vuln,misconfig --severity HIGH,CRITICAL --exit-code 1 --ignore-unfixed .
+        run: trivy fs --scanners vuln,misconfig --severity HIGH,CRITICAL --exit-code 1 --ignore-unfixed --offline-scan .

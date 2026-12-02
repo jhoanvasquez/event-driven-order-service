@@ -1,5 +1,7 @@
 # Order & Payment Service
 
+[![CI](https://github.com/jhoanvasquez/event-driven-order-service/actions/workflows/ci.yml/badge.svg)](https://github.com/jhoanvasquez/event-driven-order-service/actions/workflows/ci.yml)
+
 A production-grade, **event-driven** backend in **Java 21** — hexagonal architecture, DDD, and real
 failure handling (transactional outbox, retries, a circuit breaker, delayed retry tiers, and a DLQ
 with a replay tool).

@@ -44,7 +44,7 @@
         <!-- Managed versions not covered by the Spring Boot BOM -->
         <resilience4j.version>2.2.0</resilience4j.version>
         <archunit.version>1.3.0</archunit.version>
-        <springdoc.version>2.6.0</springdoc.version>
+        <springdoc.version>3.2.1</springdoc.version>
     </properties>
 
     <dependencyManagement>

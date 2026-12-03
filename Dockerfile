@@ -21,7 +21,7 @@ COPY . .
 RUN mvn -B -q -ntp -DskipTests clean package
 
 # --- Runtime stage: slim JRE, non-root ---
-FROM eclipse-temurin:21-jre AS runtime
+FROM eclipse-temurin:24-jre AS runtime
 WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends curl \
     && rm -rf /var/lib/apt/lists/* \

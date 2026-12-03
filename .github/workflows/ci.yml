@@ -18,7 +18,7 @@ jobs:
     name: Build, test & verify architecture
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Set up JDK 21
         uses: actions/setup-java@v4
@@ -57,7 +57,7 @@ jobs:
     name: Dependency & image scan
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # Scan dependencies (and the Dockerfile) for known vulnerabilities and misconfigurations.
       # Install Trivy from its official script to avoid depending on a third-party action version.
